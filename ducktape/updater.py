@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 
 from . import net
@@ -40,13 +41,18 @@ def check() -> Optional[Release]:
     return None
 
 
-def install(release: Release, on_progress=None) -> None:
-    """Descarga el instalador nuevo y lo lanza. La app debe cerrarse justo después."""
+def download(release: Release, on_progress=None) -> Path:
     dest = TEMP_DIR / f"DuckTape-{release.version}-Setup.exe"
-    net.download(release.installer_url, dest, on_progress)
-    log.info("Lanzando instalador %s", dest)
-    # /SILENT muestra solo la barra de progreso; el instalador vuelve a abrir la app al acabar.
-    subprocess.Popen([str(dest), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+    log.info("Descargando actualización %s", release.version)
+    return net.download(release.installer_url, dest, on_progress)
+
+
+def launch(setup: Path) -> None:
+    """Lanza el instalador. La app debe cerrarse justo después para que pueda sustituirla."""
+    log.info("Lanzando instalador %s", setup)
+    # /SILENT muestra solo una barra de progreso, sin preguntas. Al acabar, el propio
+    # instalador vuelve a abrir la app (entrada [Run] sin skipifsilent).
+    subprocess.Popen([str(setup), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
                      close_fds=True)
 
 

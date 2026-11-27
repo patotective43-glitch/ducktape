@@ -14,7 +14,7 @@ No hace falta tener Python ni nada instalado. Se instala solo para tu usuario, s
 
 - **Al abrirse** actualiza yt-dlp, la pieza que habla con YouTube. Si YouTube cambia algo, normalmente basta con cerrar y volver a abrir la app.
 - **Cada dos semanas** actualiza deno, que yt-dlp necesita para YouTube.
-- **Si hay una versión nueva de DuckTape** en GitHub, sale un aviso con el botón **Actualizar**.
+- **Si hay una versión nueva de DuckTape** en GitHub, la descarga al abrirse y se instala sola en cuanto no haya descargas en marcha. Después se vuelve a abrir. Si no hay conexión, lo intenta la próxima vez.
 - **Si las descargas fallan siempre**, el botón **Reparar componentes** vuelve a descargarlo todo.
 
 Los componentes, los ajustes y el registro de errores (`registro.txt`) están en `%LOCALAPPDATA%\DuckTape`.
@@ -34,7 +34,7 @@ Necesitas Python 3.12 o posterior, `pip install -r requirements.txt` e [Inno Set
    gh release create v1.0.1 dist\DuckTape-1.0.1-Setup.exe --title "DuckTape 1.0.1" --notes "Qué cambia"
    ```
 
-La app compara su versión con la etiqueta de la última release y busca un archivo adjunto que termine en `Setup.exe`.
+La app compara su versión con la etiqueta de la última release y busca un archivo adjunto que termine en `Setup.exe`. En cuanto publiques, cada copia instalada se actualizará la próxima vez que se abra, así que prueba bien el instalador antes.
 
 ## Probar sin compilar
 

@@ -129,7 +129,6 @@ class App(ctk.CTk):
         self.tools_ready = threading.Event()
         self.cancel = downloader.Cancel()
         self.current: Job | None = None
-        self.release = None
         self.ytdlp_version = ""
 
         self.title(APP_NAME)
@@ -575,10 +574,45 @@ class App(ctk.CTk):
         if updater.is_installed_build():
             release = updater.check()
             if release:
-                self.release = release
-                self._ui(lambda: self.show_banner(
-                    f"Hay una versión nueva de {APP_NAME} ({release.version}).",
-                    self.install_update, "Actualizar"))
+                self._auto_update(release)
+
+    def _auto_update(self, release):
+        """Descarga la versión nueva sin preguntar y la instala en cuanto no haya descargas."""
+        def progress(done, total):
+            frac = done / total if total else "busy"
+            self._ui(lambda: self.show_banner(
+                f"Descargando la versión {release.version} de {APP_NAME}. Se instalará sola.",
+                progress=frac))
+
+        try:
+            setup = updater.download(release, progress)
+        except Exception:
+            # Sin conexión o GitHub caído: se vuelve a intentar la próxima vez que se abra.
+            log.exception("No se ha podido descargar la actualización")
+            self._ui(self.hide_banner)
+            return
+        self._ui(lambda: self._install_when_idle(release, setup))
+
+    def _busy(self) -> bool:
+        return self.current is not None or any(j.state == "queued" for j in self.jobs)
+
+    def _install_when_idle(self, release, setup):
+        if self._busy():
+            self.show_banner(f"La versión {release.version} se instalará en cuanto terminen "
+                             "las descargas.")
+            self.after(2000, lambda: self._install_when_idle(release, setup))
+            return
+        self.go.configure(state="disabled", text="Actualizando…")
+        self.show_banner(f"Instalando la versión {release.version}. "
+                         f"{APP_NAME} se volverá a abrir sola en unos segundos.", progress="busy")
+        try:
+            updater.launch(setup)
+        except OSError:
+            log.exception("No se ha podido lanzar el instalador")
+            self.hide_banner()
+            self.go.configure(state="normal", text="Descargar")
+            return
+        self.after(800, self.destroy)
 
     def _install(self, components, first=False) -> bool:
         intro = ("Preparando la app. Solo pasa la primera vez y tarda un par de minutos."
@@ -636,30 +670,8 @@ class App(ctk.CTk):
 
         threading.Thread(target=work, daemon=True).start()
 
-    def install_update(self):
-        if self.current is not None or any(j.state == "queued" for j in self.jobs):
-            messagebox.showinfo(APP_NAME, "Espera a que terminen las descargas para actualizar.")
-            return
-        release = self.release
-        self.banner_button.grid_remove()
-
-        def work():
-            try:
-                updater.install(release, lambda d, t: self._ui(lambda: self.show_banner(
-                    f"Descargando la versión {release.version}…", progress=(d / t) if t else "busy")))
-            except Exception:
-                log.exception("Fallo actualizando la app")
-                self._ui(lambda: self.show_banner(
-                    "No se ha podido descargar la actualización. Prueba más tarde.",
-                    self.install_update, "Reintentar", error=True))
-                return
-            self._ui(self.destroy)
-
-        threading.Thread(target=work, daemon=True).start()
-
     def on_close(self):
-        busy = self.current is not None or any(j.state == "queued" for j in self.jobs)
-        if busy and not messagebox.askyesno(
+        if self._busy() and not messagebox.askyesno(
                 APP_NAME, "Hay descargas en marcha. Si cierras, se detienen. ¿Cerrar igualmente?"):
             return
         if self.current is not None:
